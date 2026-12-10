@@ -1,6 +1,34 @@
-gradle
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.example.smsforwarder'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.example.smsforwarder'
+        minSdk 23
+        targetSdk 28
+        versionCode 1
+        versionName '1.0'
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'Src/Main/AndroidManifest.xml'
+            java.srcDirs = ['Src/Main/Java']
+            res.srcDirs = ['Src/Main/Res']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
 dependencies {
-implementation 'androidx.appcompat:appcompat:1.6.1'
-implementation 'com.google.android.material:material:1.9.0'
-implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.core:core:1.15.0'
 }
