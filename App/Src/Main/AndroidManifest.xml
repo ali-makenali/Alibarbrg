@@ -1,31 +1,34 @@
-java
-package com.example.smsforwarder;
+xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+package="com.example.smsforwarder">
 ‌
-import android.Manifest;
-import android.content.Intent;
-import android.os.Bundle;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.app.ActivityCompat;
+<!-- دسترسی‌ها -->
+<uses-permission android:name="android.permission.RECEIVE_SMS" />
+<uses-permission android:name="android.permission.READ_SMS" />
+<uses-permission android:name="android.permission.SEND_SMS" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 ‌
-public class MainActivity extends AppCompatActivity {
-@Override
-protected void onCreate(Bundle savedInstanceState) {
-super.onCreate(savedInstanceState);
-setContentView(R.layout.activity_main);
+<application
+android:allowBackup="true"
+android:icon="@mipmap/ic_launcher"
+android:label="SMS Forwarder Pro"
+android:theme="@style/Theme.AppCompat.Light">
 ‌
-// درخواست مجوزها در هنگام اجرای برنامه
-ActivityCompat.requestPermissions(this, new String[]{
-Manifest.permission.RECEIVE_SMS,
-Manifest.permission.READ_SMS,
-Manifest.permission.SEND_SMS
-}, 1);
+<!-- ریسیور برای شناسایی پیامک ورودی -->
+<receiver android:name=".SmsReceiver" android:exported="true">
+<intent-filter android:priority="999">
+<action android:name="android.provider.Telephony.SMS_RECEIVED" />
+</intent-filter>
+</receiver>
 ‌
-// شروع سرویس پس‌زمینه
-Intent serviceIntent = new Intent(this, ForwarderService.class);
-if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-startForegroundService(serviceIntent);
-} else {
-startService(serviceIntent);
-}
-}
-}
+<!-- سرویس برای زنده نگه داشتن برنامه -->
+<service android:name=".ForwarderService" android:enabled="true" android:exported="false" />
+‌
+<activity android:name=".MainActivity" android:exported="true">
+<intent-filter>
+<action android:name="android.intent.action.MAIN" />
+<category android:name="android.intent.category.LAUNCHER" />
+</intent-filter>
+</activity>
+</application>
+</manifest>
