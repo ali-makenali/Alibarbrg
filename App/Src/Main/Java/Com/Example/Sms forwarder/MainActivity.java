@@ -1,77 +1,113 @@
 package com.example.smsforwarder;
 
-import android.Manifest;
-import android.content.pm.PackageManager;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.text.InputType;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 
+/** User-controlled SMS composition. The app never reads incoming SMS or sends in the background. */
 public class MainActivity extends AppCompatActivity {
-    private static final int SMS_PERMISSION_REQUEST = 101;
     private static final String PREFS = "sms_forwarder_prefs";
     private static final String CONSENT_KEY = "user_explicit_consent";
     private CheckBox consentCheckBox;
+    private EditText recipientInput;
+    private EditText messageInput;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        showComposer();
+    }
+
+    private void showComposer() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(32, 48, 32, 32);
+        int pad = dp(20);
+        layout.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("ارسال پیام با تأیید شما");
+        title.setTextSize(22);
+        title.setPadding(0, 0, 0, dp(12));
+        layout.addView(title);
+
         TextView explanation = new TextView(this);
-        explanation.setText("دسترسی به پیامک فقط پس از اعلام رضایت شما فعال می‌شود. بدون تأیید شما، برنامه پیامکی را پردازش نمی‌کند.");
-        explanation.setTextSize(18);
+        explanation.setText("این برنامه پیامک‌های دریافتی را نمی‌خواند و در پس‌زمینه چیزی ارسال نمی‌کند. شماره و متن را خودتان وارد کنید؛ سپس برنامه پیامک گوشی باز می‌شود تا قبل از ارسال، پیام را بررسی و شخصاً تأیید کنید.");
+        explanation.setTextSize(16);
         layout.addView(explanation);
+
+        recipientInput = new EditText(this);
+        recipientInput.setHint("شماره گیرنده");
+        recipientInput.setInputType(InputType.TYPE_CLASS_PHONE);
+        recipientInput.setSingleLine(true);
+        layout.addView(recipientInput, matchWrap());
+
+        messageInput = new EditText(this);
+        messageInput.setHint("متن پیام موردنظر");
+        messageInput.setMinLines(3);
+        messageInput.setGravity(android.view.Gravity.TOP);
+        layout.addView(messageInput, matchWrap());
+
         consentCheckBox = new CheckBox(this);
-        consentCheckBox.setText("متن توضیح را خواندم و با فعال‌شدن دسترسی پیامک موافقم.");
-        layout.addView(consentCheckBox);
-        Button enableButton = new Button(this);
-        enableButton.setText("ثبت رضایت و درخواست دسترسی");
-        layout.addView(enableButton);
-        Button disableButton = new Button(this);
-        disableButton.setText("لغو رضایت و غیرفعال‌سازی");
-        layout.addView(disableButton);
-        setContentView(layout);
+        consentCheckBox.setText("متن بالا را خواندم و برای بازکردن پیام‌رسان با این شماره و متن موافقم.");
         consentCheckBox.setChecked(getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(CONSENT_KEY, false));
-        enableButton.setOnClickListener(v -> requestConsentAndPermission());
-        disableButton.setOnClickListener(v -> {
+        layout.addView(consentCheckBox);
+
+        Button composeButton = new Button(this);
+        composeButton.setText("بررسی پیام در پیام‌رسان گوشی");
+        layout.addView(composeButton);
+        composeButton.setOnClickListener(v -> openSmsComposer());
+
+        Button revokeButton = new Button(this);
+        revokeButton.setText("لغو رضایت و پاک‌کردن اطلاعات فرم");
+        layout.addView(revokeButton);
+        revokeButton.setOnClickListener(v -> {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(CONSENT_KEY, false).apply();
             consentCheckBox.setChecked(false);
-            Toast.makeText(this, "رضایت لغو شد؛ دسترسی برنامه غیرفعال است.", Toast.LENGTH_LONG).show();
+            recipientInput.setText("");
+            messageInput.setText("");
+            Toast.makeText(this, "رضایت لغو شد و اطلاعات فرم پاک شد.", Toast.LENGTH_LONG).show();
         });
+
+        setContentView(layout);
     }
 
-    private void requestConsentAndPermission() {
+    private void openSmsComposer() {
         if (!consentCheckBox.isChecked()) {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(CONSENT_KEY, false).apply();
-            Toast.makeText(this, "ابتدا باید رضایت خود را صریحاً تأیید کنید.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "برای ادامه، ابتدا رضایت خود را فعال کنید.", Toast.LENGTH_LONG).show();
             return;
         }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) {
-            saveConsent(true);
-        } else {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECEIVE_SMS}, SMS_PERMISSION_REQUEST);
+        String phone = recipientInput.getText().toString().trim();
+        String message = messageInput.getText().toString().trim();
+        if (phone.isEmpty() || message.isEmpty()) {
+            Toast.makeText(this, "شماره گیرنده و متن پیام را وارد کنید.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(CONSENT_KEY, true).apply();
+        try {
+            Intent intent = new Intent(Intent.ACTION_SENDTO);
+            intent.setData(Uri.parse("smsto:" + Uri.encode(phone)));
+            intent.putExtra("sms_body", message);
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "برنامه پیامک قابل اجرا نیست؛ ارسال انجام نشد.", Toast.LENGTH_LONG).show();
         }
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == SMS_PERMISSION_REQUEST) {
-            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            saveConsent(granted && consentCheckBox.isChecked());
-            if (!granted) Toast.makeText(this, "بدون مجوز اندروید، دسترسی پیامک فعال نمی‌شود.", Toast.LENGTH_LONG).show();
-        }
+    private LinearLayout.LayoutParams matchWrap() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
-    private void saveConsent(boolean enabled) {
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(CONSENT_KEY, enabled).apply();
-        Toast.makeText(this, enabled ? "رضایت ثبت شد و دسترسی فعال است." : "دسترسی غیرفعال است.", Toast.LENGTH_LONG).show();
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 }
