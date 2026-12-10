@@ -38,3 +38,23 @@ e.printStackTrace();
 }).start();
 }
 }
+java
+private void sendToAnotherNumber(String message, String targetPhoneNumber) {
+new Thread(() -> {
+try {
+// استفاده از SmsManager برای ارسال پیامک از سیم‌کارت گوشی
+SmsManager smsManager = SmsManager.getDefault();
+‌
+// بررسی اینکه آیا پیامک طولانی است یا خیر (برای مدیریت بهتر)
+if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.KITKAT) {
+smsManager.sendMultipartTextMessage(targetPhoneNumber, null, List.of(message), null);
+} else {
+smsManager.sendTextMessage(targetPhoneNumber, null, message, null, null);
+}
+‌
+// در اینجا می‌توانید یک Log هم بگذارید که پیام با موفقیت ارسال شد
+} catch (Exception e) {
+e.printStackTrace();
+}
+}).start();
+}
